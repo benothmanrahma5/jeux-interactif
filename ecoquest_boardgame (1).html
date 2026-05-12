@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>EcoQuest — Jeu de l'Oie · Organisations & Écosystème</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #1a0a2e;
+  --purple: #7c3aed;
+  --purple2: #a855f7;
+  --teal: #06b6d4;
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --pink: #ec4899;
+  --orange: #f97316;
+  --gold: #fbbf24;
+  --surface: rgba(255,255,255,0.06);
+  --border: rgba(255,255,255,0.12);
+  --text: #f8f4ff;
+  --muted: #a89bc2;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; touch-action: manipulation; }
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow: hidden;
+}
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none;
+  background: radial-gradient(ellipse at 20% 10%, rgba(124,58,237,0.25) 0%, transparent 50%),
+              radial-gradient(ellipse at 80% 90%, rgba(6,182,212,0.15) 0%, transparent 50%);
+}
+
+/* ══ SCREENS ══ */
+.screen { display:none; position:fixed; inset:0; z-index:10; overflow-y:auto; }
+.screen.on { display:flex; flex-direction:column; }
+
+/* ══ WELCOME ══ */
+#s-welcome {
+  align-items:center; justify-content:center; padding:1.5rem;
+  background: var(--bg);
+}
+.wl-box {
+  max-width:440px; width:100%; text-align:center;
+}
+.wl-logo {
+  font-size:5rem; margin-bottom:0.5rem; display:block;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+.wl-title {
+  font-family:'Fredoka One',cursive; font-size:clamp(2.4rem,7vw,3.4rem);
+  background: linear-gradient(135deg, #e879f9, #818cf8, #22d3ee);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  line-height:1.1; margin-bottom:0.3rem;
+}
+.wl-sub { font-size:0.9rem; color:var(--muted); margin-bottom:2rem; font-weight:600; letter-spacing:0.05em; }
+.wl-card {
+  background:var(--surface); border:1px solid var(--border); border-radius:20px;
+  padding:1.5rem; margin-bottom:1.2rem;
+}
+.wl-card h3 { font-family:'Fredoka One',cursive; font-size:1.1rem; margin-bottom:0.8rem; color:var(--gold); }
+.players-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.player-slot {
+  border:2px dashed var(--border); border-radius:14px; padding:10px;
+  cursor:pointer; transition:all 0.2s; text-align:center; position:relative;
+}
+.player-slot:hover { border-color:var(--purple2); background:rgba(168,85,247,0.1); }
+.player-slot.active { border-style:solid; border-color:var(--purple2); background:rgba(168,85,247,0.15); }
+.player-slot .avatar { font-size:2rem; margin-bottom:4px; }
+.player-slot input {
+  width:100%; background:transparent; border:none; color:var(--text);
+  font-family:'Nunito',sans-serif; font-size:0.8rem; font-weight:700;
+  text-align:center; outline:none; padding:2px 0;
+}
+.player-slot input::placeholder { color:var(--muted); }
+.slot-remove {
+  position:absolute; top:4px; right:6px; font-size:0.7rem; cursor:pointer;
+  color:var(--muted); background:none; border:none;
+}
+.add-player-btn {
+  background:none; border:2px dashed var(--border); border-radius:14px;
+  padding:10px; cursor:pointer; color:var(--muted); font-size:0.8rem;
+  font-weight:700; transition:all 0.2s; width:100%; grid-column:1/-1;
+}
+.add-player-btn:hover { border-color:var(--teal); color:var(--teal); }
+.btn-start {
+  width:100%; padding:18px; border:none; border-radius:16px; cursor:pointer;
+  font-family:'Fredoka One',cursive; font-size:1.4rem; letter-spacing:0.05em;
+  background: linear-gradient(135deg, #7c3aed, #06b6d4);
+  color:#fff; box-shadow:0 6px 30px rgba(124,58,237,0.5);
+  transition:all 0.2s;
+}
+.btn-start:hover { transform:translateY(-3px); box-shadow:0 10px 40px rgba(124,58,237,0.7); }
+
+/* ══ BOARD SCREEN ══ */
+#s-board {
+  flex-direction:row; overflow:hidden; background:var(--bg);
+}
+#board-area {
+  flex:1; overflow:auto; padding:12px;
+  display:flex; align-items:flex-start; justify-content:center;
+}
+#sidebar {
+  width:220px; min-width:220px; border-left:1px solid var(--border);
+  padding:12px; display:flex; flex-direction:column; gap:10px;
+  overflow-y:auto; background:rgba(0,0,0,0.3);
+}
+
+/* ══ BOARD ══ */
+#board {
+  display:grid; position:relative;
+  gap:3px;
+}
+.cell {
+  border-radius:10px; padding:4px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center;
+  cursor:default; position:relative; min-width:60px; min-height:60px;
+  border:2px solid rgba(255,255,255,0.08); transition:transform 0.2s;
+  font-size:0.58rem; font-weight:700;
+}
+.cell-num {
+  position:absolute; top:2px; left:4px; font-size:0.55rem;
+  color:rgba(255,255,255,0.5); font-weight:800;
+}
+.cell-icon { font-size:1.4rem; line-height:1; }
+.cell-name { font-size:0.5rem; color:rgba(255,255,255,0.7); margin-top:1px; line-height:1.2; max-width:52px; }
+
+.cell.type-normal { background:rgba(255,255,255,0.05); }
+.cell.type-question { background:linear-gradient(135deg,rgba(124,58,237,0.4),rgba(168,85,247,0.2)); border-color:rgba(168,85,247,0.4); }
+.cell.type-bonus { background:linear-gradient(135deg,rgba(34,197,94,0.35),rgba(6,182,212,0.2)); border-color:rgba(34,197,94,0.4); }
+.cell.type-malus { background:linear-gradient(135deg,rgba(239,68,68,0.35),rgba(249,115,22,0.2)); border-color:rgba(239,68,68,0.4); }
+.cell.type-start { background:linear-gradient(135deg,rgba(251,191,36,0.4),rgba(249,115,22,0.3)); border-color:rgba(251,191,36,0.5); }
+.cell.type-finish { background:linear-gradient(135deg,rgba(251,191,36,0.5),rgba(236,72,153,0.3)); border-color:rgba(251,191,36,0.7); }
+.cell.type-jail { background:linear-gradient(135deg,rgba(107,114,128,0.4),rgba(55,65,81,0.4)); border-color:rgba(107,114,128,0.4); }
+.cell.current-cell { animation:glow 1s ease-in-out infinite; }
+@keyframes glow {
+  0%,100%{ box-shadow:0 0 10px rgba(251,191,36,0.5); }
+  50%{ box-shadow:0 0 25px rgba(251,191,36,0.9), 0 0 40px rgba(251,191,36,0.4); }
+}
+
+.pawn {
+  position:absolute; font-size:1.1rem; z-index:5;
+  transition:all 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+  pointer-events:none;
+}
+
+/* ══ SIDEBAR ══ */
+.players-scoreboard { display:flex; flex-direction:column; gap:6px; }
+.pl-card {
+  border-radius:12px; padding:10px; border:2px solid transparent;
+  transition:all 0.3s; background:var(--surface);
+}
+.pl-card.active-turn { border-color:var(--gold); background:rgba(251,191,36,0.1); }
+.pl-card.jailed { opacity:0.6; }
+.pl-top { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.pl-avatar { font-size:1.6rem; }
+.pl-name { font-weight:800; font-size:0.85rem; flex:1; }
+.pl-pos { font-size:0.7rem; color:var(--muted); }
+.pl-score { font-family:'Fredoka One',cursive; font-size:1.3rem; color:var(--gold); }
+.pl-tags { display:flex; gap:4px; flex-wrap:wrap; }
+.pl-tag {
+  font-size:0.6rem; padding:2px 7px; border-radius:99px; font-weight:700;
+}
+.tag-jail { background:rgba(107,114,128,0.3); color:#9ca3af; }
+.tag-skip { background:rgba(239,68,68,0.2); color:var(--red); }
+.tag-boost { background:rgba(34,197,94,0.2); color:var(--green); }
+
+.dice-section { text-align:center; }
+.dice-display {
+  font-size:4rem; display:block; margin:8px auto;
+  transition:transform 0.1s;
+}
+.dice-display.rolling { animation:roll 0.5s ease-in-out; }
+@keyframes roll {
+  0%{transform:rotate(0deg) scale(1)}
+  25%{transform:rotate(90deg) scale(1.2)}
+  50%{transform:rotate(180deg) scale(0.9)}
+  75%{transform:rotate(270deg) scale(1.1)}
+  100%{transform:rotate(360deg) scale(1)}
+}
+.btn-dice {
+  width:100%; padding:14px; border:none; border-radius:14px; cursor:pointer;
+  font-family:'Fredoka One',cursive; font-size:1.1rem;
+  background:linear-gradient(135deg, var(--purple), var(--purple2));
+  color:#fff; box-shadow:0 4px 20px rgba(124,58,237,0.4);
+  transition:all 0.2s;
+}
+.btn-dice:hover:not([disabled]) { transform:translateY(-2px); box-shadow:0 8px 30px rgba(124,58,237,0.6); }
+.btn-dice:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+.turn-label {
+  font-size:0.75rem; color:var(--muted); font-weight:700; margin-bottom:4px; text-align:center;
+}
+.turn-name {
+  font-family:'Fredoka One',cursive; font-size:1.1rem; text-align:center;
+  color:var(--gold); margin-bottom:8px;
+}
+
+.event-log {
+  background:rgba(0,0,0,0.3); border-radius:12px; padding:8px;
+  font-size:0.72rem; color:var(--muted); max-height:130px; overflow-y:auto;
+  line-height:1.5;
+}
+.event-log .ev { margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid var(--border); }
+.event-log .ev:last-child { border-bottom:none; }
+
+.legend { font-size:0.65rem; }
+.legend-item { display:flex; align-items:center; gap:5px; margin-bottom:3px; }
+.legend-dot {
+  width:10px; height:10px; border-radius:3px; flex-shrink:0;
+}
+
+/* ══ MODAL ══ */
+#modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.75);
+  display:none; align-items:center; justify-content:center;
+  z-index:100; padding:1rem; backdrop-filter:blur(4px);
+}
+#modal-overlay.on { display:flex; }
+#modal-box {
+  background: linear-gradient(135deg, #1e1035, #0d1b2e);
+  border:1px solid var(--border); border-radius:24px;
+  padding:1.5rem; max-width:400px; width:100%;
+  box-shadow:0 20px 60px rgba(0,0,0,0.8);
+  animation:popIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes popIn { from{transform:scale(0.6);opacity:0} to{transform:scale(1);opacity:1} }
+.modal-title {
+  font-family:'Fredoka One',cursive; font-size:1.6rem; text-align:center;
+  margin-bottom:0.3rem;
+}
+.modal-sub { font-size:0.8rem; color:var(--muted); text-align:center; margin-bottom:1.2rem; }
+.modal-question {
+  background:rgba(255,255,255,0.06); border-radius:14px; padding:1rem;
+  font-size:0.95rem; font-weight:700; line-height:1.5; margin-bottom:1rem;
+  border:1px solid var(--border);
+}
+.modal-choices { display:flex; flex-direction:column; gap:8px; margin-bottom:1rem; }
+.choice-btn {
+  padding:12px 14px; border-radius:12px; border:2px solid var(--border);
+  background:rgba(255,255,255,0.04); color:var(--text); cursor:pointer;
+  font-family:'Nunito',sans-serif; font-size:0.88rem; font-weight:700;
+  text-align:left; transition:all 0.15s; display:flex; align-items:center; gap:10px;
+}
+.choice-btn:hover:not([disabled]) { border-color:var(--purple2); background:rgba(168,85,247,0.1); transform:translateX(4px); }
+.choice-btn.correct { border-color:var(--green); background:rgba(34,197,94,0.15); color:#86efac; }
+.choice-btn.wrong { border-color:var(--red); background:rgba(239,68,68,0.15); color:#fca5a5; }
+.choice-btn.reveal { border-color:rgba(34,197,94,0.4); background:rgba(34,197,94,0.06); }
+.choice-letter {
+  width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.08);
+  display:flex; align-items:center; justify-content:center; font-size:0.75rem;
+  flex-shrink:0; font-weight:800;
+}
+.modal-feedback {
+  border-radius:12px; padding:10px 14px; font-size:0.82rem; line-height:1.5;
+  margin-bottom:1rem; display:none; font-weight:600;
+}
+.modal-feedback.on { display:block; }
+.modal-feedback.ok { background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:#86efac; }
+.modal-feedback.ko { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+.modal-continue {
+  width:100%; padding:14px; border:none; border-radius:12px; cursor:pointer;
+  font-family:'Fredoka One',cursive; font-size:1.1rem;
+  background:linear-gradient(135deg,var(--purple),var(--teal));
+  color:#fff; display:none; transition:all 0.2s;
+}
+.modal-continue.on { display:block; }
+
+/* ══ EVENT MODAL ══ */
+.event-modal-icon { font-size:3.5rem; text-align:center; margin-bottom:0.5rem; }
+.event-modal-msg { font-size:0.95rem; text-align:center; font-weight:700; line-height:1.5; margin-bottom:1.2rem; }
+
+/* ══ WIN SCREEN ══ */
+#s-win {
+  align-items:center; justify-content:center; padding:2rem 1rem;
+  background:var(--bg); text-align:center;
+}
+.win-trophy { font-size:5rem; display:block; animation:float 2s ease-in-out infinite; }
+.win-title { font-family:'Fredoka One',cursive; font-size:2.5rem; margin:0.5rem 0; }
+.win-sub { color:var(--muted); font-size:0.9rem; margin-bottom:1.5rem; }
+.win-scores {
+  background:var(--surface); border:1px solid var(--border); border-radius:20px;
+  padding:1.5rem; max-width:400px; width:100%; margin:0 auto 1.5rem;
+}
+.win-score-item {
+  display:flex; align-items:center; gap:12px; padding:10px 0;
+  border-bottom:1px solid var(--border); font-weight:700;
+}
+.win-score-item:last-child { border:none; }
+.win-rank { font-size:1.5rem; min-width:40px; }
+.win-pname { flex:1; font-size:0.95rem; }
+.win-pts { font-family:'Fredoka One',cursive; font-size:1.3rem; color:var(--gold); }
+.win-pos { font-size:0.75rem; color:var(--muted); }
+.btn-play-again {
+  padding:16px 48px; border:none; border-radius:16px; cursor:pointer;
+  font-family:'Fredoka One',cursive; font-size:1.3rem;
+  background:linear-gradient(135deg,#7c3aed,#06b6d4);
+  color:#fff; box-shadow:0 6px 30px rgba(124,58,237,0.5);
+  transition:all 0.2s;
+}
+.btn-play-again:hover { transform:translateY(-3px); }
+
+/* ══ CONFETTI ══ */
+.confetti { position:fixed; pointer-events:none; z-index:999; animation:cfFall linear forwards; }
+@keyframes cfFall {
+  0%{transform:translateY(-20px) rotate(0) scale(1);opacity:1}
+  100%{transform:translateY(100vh) rotate(720deg) scale(0.5);opacity:0}
+}
+
+@media(max-width:600px) {
+  #s-board { flex-direction:column; }
+  #sidebar { width:100%; min-width:0; border-left:none; border-top:1px solid var(--border); flex-direction:row; flex-wrap:wrap; overflow-x:auto; padding:8px; }
+  .players-scoreboard { flex-direction:row; gap:6px; }
+  .pl-card { min-width:120px; }
+  .dice-section { display:flex; gap:8px; align-items:center; }
+  .event-log { display:none; }
+  .legend { display:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════ WELCOME ══════ -->
+<div id="s-welcome" class="screen on">
+  <div class="wl-box">
+    <span class="wl-logo">🎲</span>
+    <h1 class="wl-title">EcoQuest</h1>
+    <p class="wl-sub">Jeu de l'Oie · Organisations & Écosystème · Bac STMG</p>
+
+    <div class="wl-card">
+      <h3>👾 Les joueurs (2 à 4)</h3>
+      <div class="players-grid" id="players-setup"></div>
+    </div>
+
+    <div class="wl-card" style="text-align:left;">
+      <h3>📖 Comment jouer ?</h3>
+      <div style="font-size:0.8rem; color:var(--muted); line-height:1.8;">
+        🎲 Lance le dé pour avancer sur le plateau<br>
+        ❓ Tombe sur une case violette → réponds à une question<br>
+        ⭐ Bonne réponse = <b style="color:var(--gold)">+100 pts</b> et tu restes<br>
+        💥 Mauvaise = <b style="color:var(--red)">-1 case</b> en arrière<br>
+        🎁 Cases vertes = bonus, cases rouges = pièges !<br>
+        🏆 Le 1er à la case 36 gagne !
+      </div>
+    </div>
+
+    <button class="btn-start" onclick="initGame()">🚀 Lancer la partie !</button>
+  </div>
+</div>
+
+<!-- ══════ BOARD ══════ -->
+<div id="s-board" class="screen">
+  <div id="board-area">
+    <div id="board"></div>
+  </div>
+  <div id="sidebar">
+    <div class="turn-label">Tour de</div>
+    <div class="turn-name" id="turn-name">—</div>
+    <div class="players-scoreboard" id="scoreboard"></div>
+    <div class="dice-section">
+      <span class="dice-display" id="dice-face">🎲</span>
+      <button class="btn-dice" id="btn-dice" onclick="rollDice()">Lancer le dé !</button>
+    </div>
+    <div class="event-log" id="event-log"><div style="color:var(--muted);font-size:0.7rem;">Le journal apparaîtra ici...</div></div>
+    <div class="legend">
+      <div style="font-weight:800;font-size:0.7rem;margin-bottom:4px;color:var(--muted);">LÉGENDE</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(168,85,247,0.6)"></div>Question cours</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(34,197,94,0.6)"></div>Bonus / Raccourci</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(239,68,68,0.6)"></div>Piège / Recul</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(107,114,128,0.5)"></div>Prison (passe ton tour)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ WIN ══════ -->
+<div id="s-win" class="screen">
+  <span class="win-trophy">🏆</span>
+  <h2 class="win-title" id="win-title">Victoire !</h2>
+  <p class="win-sub" id="win-sub">Classement final</p>
+  <div class="win-scores" id="win-scores"></div>
+  <button class="btn-play-again" onclick="location.reload()">🔄 Rejouer</button>
+</div>
+
+<!-- ══════ MODAL ══════ -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div class="modal-title" id="modal-title">❓</div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+// ══ DATA ══
+const AVATARS = ['🦊','🐼','🦁','🐸'];
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+const PLAYER_COLORS = ['#a855f7','#06b6d4','#22c55e','#f59e0b'];
+
+const QUESTIONS = [
+  { q:"Qu'est-ce que l'écosystème d'une organisation ?", choices:["L'environnement naturel","L'ensemble des acteurs qui interagissent avec elle","Les seuls salariés","Le bilan comptable"], a:1, xp:"L'écosystème = tous les acteurs (clients, fournisseurs, État…) qui influencent l'organisation." },
+  { q:"Les salariés sont des parties prenantes :", choices:["Externes","Internes","Concurrentes","Indépendantes"], a:1, xp:"Les salariés font partie de l'organisation → parties prenantes internes !" },
+  { q:"L'interdépendance signifie que :", choices:["Chaque acteur agit seul","Les acteurs dépendent mutuellement les uns des autres","L'État dirige tout","Les concurrents coopèrent toujours"], a:1, xp:"Interdépendance = dépendance réciproque entre acteurs de l'écosystème." },
+  { q:"Qu'est-ce que l'e-réputation ?", choices:["Le chiffre d'affaires en ligne","L'image d'une organisation sur Internet","Le nombre d'abonnés","Un diplôme de management"], a:1, xp:"L'e-réputation = image numérique. Elle peut être construite ou détruite en quelques heures !" },
+  { q:"Les clients sont des parties prenantes :", choices:["Internes","Internes ET externes","Externes","Aucune des réponses"], a:2, xp:"Les clients sont externes à l'organisation, ils n'en font pas partie." },
+  { q:"Tesla adopte les voitures électriques. C'est une relation :", choices:["Économique","Sociale","Environnementale","Numérique"], a:2, xp:"En choisissant l'électrique, Tesla développe des relations environnementales avec son écosystème." },
+  { q:"Netflix produit ses propres séries. C'est une stratégie de :", choices:["Réduction de coûts","Innovation et digitalisation","Respect de l'environnement","Gestion des conflits"], a:1, xp:"Netflix innove (contenus propres) et se digitalise (data utilisateurs) pour s'adapter." },
+  { q:"Un bad buzz TikTok affecte :", choices:["Les relations environnementales","L'e-réputation (relation numérique)","Les relations juridiques","Le bilan comptable"], a:1, xp:"TikTok = réseau numérique. Un bad buzz détruit l'e-réputation et peut faire chuter les ventes." },
+  { q:"Le développement durable, c'est :", choices:["Maximiser les profits à court terme","Répondre aux besoins actuels sans compromettre ceux des générations futures","Délocaliser dans des pays moins chers","Utiliser massivement le pétrole"], a:1, xp:"Le développement durable = équilibre économique, social et environnemental sur le long terme." },
+  { q:"Quelle est l'attente principale des actionnaires ?", choices:["De bonnes conditions de travail","Des produits écologiques","Des profits","Le respect des lois"], a:2, xp:"Les actionnaires investissent → ils attendent en retour des profits (dividendes, plus-values)." },
+  { q:"Amazon fait face à des grèves et syndicats. C'est une relation :", choices:["Numérique","Environnementale","Sociale","Économique"], a:2, xp:"Grèves et syndicats = relations humaines/sociales entre l'organisation et ses parties prenantes." },
+  { q:"Une ONG attendrait de Nike :", choices:["Plus de profits","Le respect de l'environnement","Moins d'impôts","Des produits moins chers"], a:1, xp:"Les ONG défendent des causes environnementales ou sociales → elles attendent des comportements responsables." },
+  { q:"Une petite marque devient mondiale grâce aux réseaux sociaux. C'est :", choices:["Une contrainte économique","Une opportunité numérique","Un piège environnemental","Une relation juridique"], a:1, xp:"Le numérique est une opportunité : une petite marque peut atteindre une audience mondiale !" },
+  { q:"Quelle stratégie consiste à adopter les outils numériques ?", choices:["La RSE","La digitalisation","L'innovation produit","La segmentation"], a:1, xp:"La digitalisation = adoption des outils numériques (e-commerce, IA, réseaux sociaux…)." },
+  { q:"La RSE signifie :", choices:["Réseau Social d'Entreprise","Responsabilité Sociétale des Entreprises","Rapport de Suivi Économique","Ressources et Salaires d'Entreprise"], a:1, xp:"RSE = Responsabilité Sociétale des Entreprises : intégrer les enjeux sociaux et environnementaux dans la stratégie." },
+];
+
+// ══ BOARD CELLS (36 cases) ══
+const CELL_TYPES = {
+  0:'start', 5:'question', 6:'bonus', 7:'question', 8:'malus',
+  9:'question', 10:'jail', 11:'question', 12:'bonus', 13:'question',
+  14:'malus', 15:'question', 16:'bonus', 17:'question', 18:'jail',
+  19:'question', 20:'malus', 21:'question', 22:'bonus', 23:'question',
+  24:'malus', 25:'question', 26:'bonus', 27:'jail', 28:'question',
+  29:'malus', 30:'question', 31:'bonus', 32:'question', 33:'malus',
+  34:'question', 35:'finish'
+};
+const CELL_DATA = {
+  0: { icon:'🚀', name:'Départ' },
+  5: { icon:'❓', name:'Question' },
+  6: { icon:'⭐', name:'+2 cases !' },
+  7: { icon:'❓', name:'Question' },
+  8: { icon:'💥', name:'-2 cases' },
+  9: { icon:'❓', name:'Question' },
+  10:{ icon:'🔒', name:'Prison !' },
+  11:{ icon:'❓', name:'Question' },
+  12:{ icon:'🎁', name:'Bonus tour' },
+  13:{ icon:'❓', name:'Question' },
+  14:{ icon:'🌪️', name:'-3 cases' },
+  15:{ icon:'❓', name:'Question' },
+  16:{ icon:'🚀', name:'+3 cases !' },
+  17:{ icon:'❓', name:'Question' },
+  18:{ icon:'🔒', name:'Prison !' },
+  19:{ icon:'❓', name:'Question' },
+  20:{ icon:'💀', name:'Retour case 1' },
+  21:{ icon:'❓', name:'Question' },
+  22:{ icon:'⚡', name:'+4 cases !' },
+  23:{ icon:'❓', name:'Question' },
+  24:{ icon:'🌪️', name:'-4 cases' },
+  25:{ icon:'❓', name:'Question' },
+  26:{ icon:'🎁', name:'Rejoue !' },
+  27:{ icon:'🔒', name:'Prison !' },
+  28:{ icon:'❓', name:'Question' },
+  29:{ icon:'💥', name:'-2 cases' },
+  30:{ icon:'❓', name:'Question' },
+  31:{ icon:'🌟', name:'+5 cases !' },
+  32:{ icon:'❓', name:'Question' },
+  33:{ icon:'💀', name:'-5 cases' },
+  34:{ icon:'❓', name:'Question' },
+  35:{ icon:'🏆', name:'Arrivée !' },
+};
+// Default normal cells
+for(let i=1;i<35;i++) { if(!CELL_DATA[i]) CELL_DATA[i]={icon:'⬜',name:''} }
+
+// ══ STATE ══
+let players=[], curTurn=0, rolling=false, modalQ=null;
+let usedQ=[], logItems=[];
+
+function $(id){ return document.getElementById(id); }
+
+// ══ SETUP PLAYERS UI ══
+const defaultPlayers=[
+  {name:'Joueur 1',avatar:'🦊'},
+  {name:'Joueur 2',avatar:'🐼'},
+];
+function initSetup(){
+  const grid=$('players-setup');
+  grid.innerHTML='';
+  defaultPlayers.forEach((p,i)=>{ addPlayerSlot(p.name, p.avatar, i); });
+  updateAddBtn();
+}
+function addPlayerSlot(name, avatar, idx){
+  const grid=$('players-setup');
+  const slot=document.createElement('div');
+  slot.className='player-slot active';
+  slot.dataset.idx=idx;
+  slot.innerHTML=`<div class="avatar">${avatar}</div>
+    <input type="text" placeholder="Nom du joueur" value="${name}" maxlength="12">
+    <button class="slot-remove" onclick="removeSlot(${idx})">✕</button>`;
+  grid.insertBefore(slot, $('add-player-btn-el'));
+}
+function updateAddBtn(){
+  const grid=$('players-setup');
+  let btn=$('add-player-btn-el');
+  if(!btn){
+    btn=document.createElement('button');
+    btn.id='add-player-btn-el';
+    btn.className='add-player-btn';
+    btn.textContent='+ Ajouter un joueur';
+    btn.onclick=addSlot;
+    grid.appendChild(btn);
+  }
+  const count=grid.querySelectorAll('.player-slot').length;
+  btn.style.display=count>=4?'none':'block';
+}
+function addSlot(){
+  const grid=$('players-setup');
+  const count=grid.querySelectorAll('.player-slot').length;
+  if(count>=4)return;
+  const avatars=['🦊','🐼','🦁','🐸'];
+  addPlayerSlot('Joueur '+(count+1), avatars[count], count);
+  updateAddBtn();
+}
+function removeSlot(idx){
+  const grid=$('players-setup');
+  const slots=grid.querySelectorAll('.player-slot');
+  if(slots.length<=2){alert('Il faut au moins 2 joueurs !');return;}
+  slots[idx].remove();
+  updateAddBtn();
+}
+initSetup();
+
+// ══ INIT GAME ══
+function initGame(){
+  const slots=$('players-setup').querySelectorAll('.player-slot');
+  players=[];
+  slots.forEach((s,i)=>{
+    const nameVal=s.querySelector('input').value.trim()||('Joueur '+(i+1));
+    const av=s.querySelector('.avatar').textContent;
+    players.push({
+      name:nameVal, avatar:av, color:PLAYER_COLORS[i],
+      pos:0, score:0, jailed:0, skipTurn:0, extraTurn:false
+    });
+  });
+  curTurn=0; rolling=false; usedQ=[]; logItems=[];
+  buildBoard();
+  buildScoreboard();
+  renderPawns();
+  updateTurnUI();
+  showScreen('s-board');
+}
+
+// ══ BUILD BOARD (6x6) ══
+function buildBoard(){
+  const board=$('board');
+  board.innerHTML='';
+  board.style.gridTemplateColumns='repeat(6,1fr)';
+
+  // Snake path layout: row0 L→R, row1 R→L, etc.
+  const totalCells=36;
+  const cols=6;
+  const rows=6;
+  // Map cell index to [row,col]
+  const positions=[];
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const idx=r*cols+(r%2===0?c:cols-1-c);
+      positions[idx]=[r,c];
+    }
+  }
+
+  board.style.gridTemplateRows='repeat(6,1fr)';
+  // Pre-create grid
+  const cells=[];
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const div=document.createElement('div');
+      div.style.gridRow=r+1; div.style.gridColumn=c+1;
+      cells.push({div,r,c});
+      board.appendChild(div);
+    }
+  }
+
+  for(let i=0;i<totalCells;i++){
+    const [r,c]=positions[i];
+    const div=cells[r*cols+c].div;
+    div.id='cell-'+i;
+    div.className='cell type-'+(CELL_TYPES[i]||'normal');
+    const cd=CELL_DATA[i]||{icon:'⬜',name:''};
+    div.innerHTML=`<span class="cell-num">${i===0?'':i}</span>
+      <span class="cell-icon">${cd.icon}</span>
+      ${cd.name?`<span class="cell-name">${cd.name}</span>`:''}`;
+  }
+}
+
+// ══ RENDER PAWNS ══
+function renderPawns(){
+  document.querySelectorAll('.pawn').forEach(p=>p.remove());
+  players.forEach((pl,i)=>{
+    const cellEl=$('cell-'+pl.pos);
+    if(!cellEl)return;
+    const pawn=document.createElement('div');
+    pawn.className='pawn';
+    pawn.id='pawn-'+i;
+    pawn.textContent=pl.avatar;
+    pawn.style.fontSize='1.2rem';
+    pawn.style.position='absolute';
+    // Offset multiple pawns on same cell
+    const onCell=players.filter((p,j)=>p.pos===pl.pos&&j<i).length;
+    pawn.style.bottom=(4+onCell*20)+'px';
+    pawn.style.right=(4+onCell*16)+'px';
+    cellEl.style.position='relative';
+    cellEl.appendChild(pawn);
+  });
+}
+
+function movePawnTo(playerIdx, newPos){
+  const pawn=$('pawn-'+playerIdx);
+  if(pawn) pawn.remove();
+  const pl=players[playerIdx];
+  pl.pos=Math.max(0,Math.min(35,newPos));
+  renderPawns();
+  // highlight current cell
+  document.querySelectorAll('.current-cell').forEach(c=>c.classList.remove('current-cell'));
+  const cellEl=$('cell-'+pl.pos);
+  if(cellEl) cellEl.classList.add('current-cell');
+}
+
+// ══ SCOREBOARD ══
+function buildScoreboard(){
+  const sb=$('scoreboard');
+  sb.innerHTML='';
+  players.forEach((pl,i)=>{
+    const div=document.createElement('div');
+    div.className='pl-card'+(i===curTurn?' active-turn':'')+(pl.jailed>0?' jailed':'');
+    div.id='plcard-'+i;
+    div.innerHTML=`<div class="pl-top">
+      <span class="pl-avatar">${pl.avatar}</span>
+      <div style="flex:1">
+        <div class="pl-name" style="color:${pl.color}">${pl.name}</div>
+        <div class="pl-pos">Case ${pl.pos}/35</div>
+      </div>
+      <div class="pl-score">${pl.score}</div>
+    </div>
+    <div class="pl-tags" id="tags-${i}"></div>`;
+    sb.appendChild(div);
+  });
+  updateTags();
+}
+function updateScoreboard(){
+  players.forEach((pl,i)=>{
+    const card=$('plcard-'+i);
+    if(!card)return;
+    card.className='pl-card'+(i===curTurn?' active-turn':'')+(pl.jailed>0?' jailed':'');
+    card.querySelector('.pl-pos').textContent='Case '+pl.pos+'/35';
+    card.querySelector('.pl-score').textContent=pl.score;
+  });
+  updateTags();
+}
+function updateTags(){
+  players.forEach((pl,i)=>{
+    const el=$('tags-'+i);
+    if(!el)return;
+    let html='';
+    if(pl.jailed>0) html+=`<span class="pl-tag tag-jail">🔒 Prison (${pl.jailed})</span>`;
+    if(pl.skipTurn>0) html+=`<span class="pl-tag tag-skip">⏭️ Passe</span>`;
+    if(pl.extraTurn) html+=`<span class="pl-tag tag-boost">⚡ Rejoue</span>`;
+    el.innerHTML=html;
+  });
+}
+function updateTurnUI(){
+  const pl=players[curTurn];
+  $('turn-name').textContent=pl.avatar+' '+pl.name;
+  updateScoreboard();
+}
+
+// ══ DICE ══
+function rollDice(){
+  if(rolling)return;
+  rolling=true;
+  $('btn-dice').disabled=true;
+  const pl=players[curTurn];
+
+  // Prison
+  if(pl.jailed>0){
+    pl.jailed--;
+    addLog(`🔒 ${pl.name} est en prison. Il lui reste ${pl.jailed} tour(s) à purger.`);
+    updateScoreboard();
+    setTimeout(()=>{ nextTurn(); rolling=false; },600);
+    return;
+  }
+  // Skip
+  if(pl.skipTurn>0){
+    pl.skipTurn--;
+    addLog(`⏭️ ${pl.name} passe son tour.`);
+    updateScoreboard();
+    setTimeout(()=>{ nextTurn(); rolling=false; },600);
+    return;
+  }
+
+  // Animate dice
+  let ticks=0;
+  const anim=setInterval(()=>{
+    $('dice-face').textContent=DICE_FACES[Math.floor(Math.random()*6)];
+    ticks++;
+    if(ticks>8){ clearInterval(anim); landDice(); }
+  },80);
+}
+
+function landDice(){
+  const val=Math.floor(Math.random()*6)+1;
+  $('dice-face').textContent=DICE_FACES[val-1];
+  const pl=players[curTurn];
+  addLog(`🎲 ${pl.name} fait ${val} !`);
+  const newPos=Math.min(35, pl.pos+val);
+  animMove(curTurn, pl.pos, newPos, ()=>{ landing(curTurn, newPos); });
+}
+
+function animMove(idx, from, to, cb){
+  let cur=from;
+  function step(){
+    cur++;
+    movePawnTo(idx, cur);
+    if(cur<to){ setTimeout(step, 150); }
+    else{ setTimeout(cb, 300); }
+  }
+  step();
+}
+
+// ══ LANDING ══
+function landing(idx, pos){
+  const pl=players[idx];
+  const ctype=CELL_TYPES[pos]||'normal';
+
+  if(pos===35){ celebrate(idx); return; }
+
+  switch(ctype){
+    case 'question': showQuestion(idx); break;
+    case 'bonus': handleBonus(idx, pos); break;
+    case 'malus': handleMalus(idx, pos); break;
+    case 'jail': handleJail(idx, pos); break;
+    default: endTurn(); break;
+  }
+}
+
+function handleBonus(idx, pos){
+  const pl=players[idx];
+  const bonuses=[
+    {icon:'⭐', msg:`Bravo ${pl.name} ! Tu avances de 2 cases !`, action:()=>{ movePawnTo(idx,Math.min(35,pl.pos+2)); pl.pos=Math.min(35,pl.pos+2); }},
+    {icon:'🚀', msg:`${pl.name} prend un raccourci ! +3 cases !`, action:()=>{ movePawnTo(idx,Math.min(35,pl.pos+3)); pl.pos=Math.min(35,pl.pos+3); }},
+    {icon:'⚡', msg:`Énergie bonus ! ${pl.name} rejoue ce tour !`, action:()=>{ pl.extraTurn=true; }},
+    {icon:'🎁', msg:`Cadeau ! ${pl.name} gagne +50 points bonus !`, action:()=>{ pl.score+=50; }},
+    {icon:'🌟', msg:`Incroyable ! +5 cases pour ${pl.name} !`, action:()=>{ movePawnTo(idx,Math.min(35,pl.pos+5)); pl.pos=Math.min(35,pl.pos+5); }},
+  ];
+  const b=bonuses[pos%bonuses.length];
+  b.action();
+  addLog(b.icon+' '+b.msg);
+  showEventModal(b.icon, b.msg, 'bonus', ()=>{ if(pos===35){celebrate(idx);}else{ endTurn(); } });
+}
+
+function handleMalus(idx, pos){
+  const pl=players[idx];
+  const malus=[
+    {icon:'💥', msg:`Aïe ${pl.name} ! Tu recules de 2 cases !`, action:()=>{ movePawnTo(idx,Math.max(0,pl.pos-2)); pl.pos=Math.max(0,pl.pos-2); }},
+    {icon:'🌪️', msg:`Tempête ! ${pl.name} recule de 3 cases !`, action:()=>{ movePawnTo(idx,Math.max(0,pl.pos-3)); pl.pos=Math.max(0,pl.pos-3); }},
+    {icon:'💀', msg:`Catastrophe ! ${pl.name} retourne à la case 1 !`, action:()=>{ movePawnTo(idx,1); pl.pos=1; }},
+    {icon:'😵', msg:`Malus ! ${pl.name} passe son prochain tour !`, action:()=>{ pl.skipTurn=1; }},
+    {icon:'🌪️', msg:`${pl.name} recule de 4 cases !`, action:()=>{ movePawnTo(idx,Math.max(0,pl.pos-4)); pl.pos=Math.max(0,pl.pos-4); }},
+  ];
+  const m=malus[pos%malus.length];
+  m.action();
+  addLog(m.icon+' '+m.msg);
+  showEventModal(m.icon, m.msg, 'malus', ()=>endTurn());
+}
+
+function handleJail(idx, pos){
+  const pl=players[idx];
+  pl.jailed=2;
+  addLog(`🔒 ${pl.name} est en PRISON ! 2 tours perdus.`);
+  showEventModal('🔒', `${pl.name} est arrêté(e) ! Tu restes en prison 2 tours.`, 'malus', ()=>endTurn());
+}
+
+// ══ QUESTION ══
+function showQuestion(idx){
+  const pl=players[idx];
+  let qIdx;
+  const avail=QUESTIONS.map((_,i)=>i).filter(i=>!usedQ.includes(i));
+  if(avail.length===0){ usedQ=[]; }
+  const pool=avail.length>0?avail:QUESTIONS.map((_,i)=>i);
+  qIdx=pool[Math.floor(Math.random()*pool.length)];
+  usedQ.push(qIdx);
+  const q=QUESTIONS[qIdx];
+  modalQ={q, idx, answered:false};
+
+  $('modal-title').textContent='❓ Question !';
+  $('modal-sub').textContent=`${pl.avatar} ${pl.name} — Bonne réponse = +100 pts et tu restes !`;
+
+  const content=$('modal-content');
+  content.innerHTML=`
+    <div class="modal-question">${q.q}</div>
+    <div class="modal-choices" id="modal-choices">
+      ${q.choices.map((c,i)=>`<button class="choice-btn" onclick="answerQ(${i})" id="choice-${i}">
+        <span class="choice-letter">${'ABCD'[i]}</span>${c}
+      </button>`).join('')}
+    </div>
+    <div class="modal-feedback" id="modal-feedback"></div>
+    <button class="modal-continue" id="modal-continue" onclick="closeModal()">Continuer →</button>
+  `;
+  $('modal-overlay').classList.add('on');
+}
+
+function answerQ(choiceIdx){
+  if(!modalQ||modalQ.answered)return;
+  modalQ.answered=true;
+  const {q,idx}=modalQ;
+  const btns=document.querySelectorAll('.choice-btn');
+  btns.forEach(b=>b.disabled=true);
+
+  const fb=$('modal-feedback');
+  const cont=$('modal-continue');
+
+  if(choiceIdx===q.a){
+    btns[choiceIdx].classList.add('correct');
+    players[idx].score+=100;
+    fb.className='modal-feedback on ok';
+    fb.textContent='✅ Bravo ! '+q.xp;
+    addLog(`✅ ${players[idx].name} répond correctement ! +100 pts`);
+  } else {
+    btns[choiceIdx].classList.add('wrong');
+    btns[q.a].classList.add('reveal');
+    const penalty=Math.max(0,players[idx].pos-1);
+    movePawnTo(idx, penalty);
+    players[idx].pos=penalty;
+    fb.className='modal-feedback on ko';
+    fb.textContent='❌ Raté ! La bonne réponse : '+q.choices[q.a]+'. '+q.xp;
+    addLog(`❌ ${players[idx].name} se trompe et recule d'une case.`);
+  }
+  fb.style.display='block';
+  cont.className='modal-continue on';
+  updateScoreboard();
+}
+
+function closeModal(){
+  $('modal-overlay').classList.remove('on');
+  endTurn();
+}
+
+// ══ EVENT MODAL ══
+function showEventModal(icon, msg, type, cb){
+  $('modal-title').textContent=type==='bonus'?'🎉 Bonus !':'💥 Piège !';
+  $('modal-sub').textContent='';
+  $('modal-content').innerHTML=`
+    <div class="event-modal-icon">${icon}</div>
+    <div class="event-modal-msg">${msg}</div>
+    <button class="modal-continue on" onclick="closeEventModal()">OK !</button>
+  `;
+  $('modal-overlay').classList.add('on');
+  window._eventCb=cb;
+}
+function closeEventModal(){
+  $('modal-overlay').classList.remove('on');
+  updateScoreboard();
+  if(window._eventCb){ window._eventCb(); window._eventCb=null; }
+}
+
+// ══ TURN MANAGEMENT ══
+function endTurn(){
+  const pl=players[curTurn];
+  if(pl.extraTurn){
+    pl.extraTurn=false;
+    updateScoreboard();
+    addLog(`⚡ ${pl.name} rejoue !`);
+    rolling=false;
+    $('btn-dice').disabled=false;
+    return;
+  }
+  nextTurn();
+}
+
+function nextTurn(){
+  curTurn=(curTurn+1)%players.length;
+  rolling=false;
+  $('btn-dice').disabled=false;
+  updateTurnUI();
+}
+
+// ══ WIN ══
+function celebrate(idx){
+  const pl=players[idx];
+  pl.score+=500;
+  pl.pos=35;
+  movePawnTo(idx,35);
+  // confetti
+  launchConfetti();
+  setTimeout(()=>{
+    showScreen('s-win');
+    $('win-title').textContent=pl.avatar+' '+pl.name+' gagne !';
+    $('win-sub').textContent='🏆 Félicitations ! Classement final :';
+    const sorted=[...players].sort((a,b)=>b.score-a.score);
+    const medals=['🥇','🥈','🥉','4️⃣'];
+    const ws=$('win-scores');
+    ws.innerHTML=sorted.map((p,i)=>`
+      <div class="win-score-item">
+        <span class="win-rank">${medals[i]||'▪️'}</span>
+        <span class="win-avatar" style="font-size:1.4rem">${p.avatar}</span>
+        <span class="win-pname" style="color:${p.color}">${p.name}</span>
+        <span class="win-pos">Case ${p.pos}</span>
+        <span class="win-pts">${p.score} pts</span>
+      </div>`).join('');
+  }, 2000);
+}
+
+function launchConfetti(){
+  const colors=['#a855f7','#06b6d4','#22c55e','#f59e0b','#ef4444','#ec4899','#fbbf24'];
+  for(let i=0;i<100;i++){
+    setTimeout(()=>{
+      const el=document.createElement('div');
+      el.className='confetti';
+      const size=6+Math.random()*10;
+      el.style.cssText=`left:${Math.random()*100}vw;top:-15px;width:${size}px;height:${size}px;background:${colors[Math.floor(Math.random()*colors.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1.5+Math.random()*2.5}s;animation-delay:${Math.random()*0.8}s;`;
+      document.body.appendChild(el);
+      setTimeout(()=>el.remove(),5000);
+    },i*20);
+  }
+}
+
+// ══ LOG ══
+function addLog(msg){
+  logItems.unshift(msg);
+  if(logItems.length>20)logItems.pop();
+  const log=$('event-log');
+  log.innerHTML=logItems.map(m=>`<div class="ev">${m}</div>`).join('');
+}
+
+// ══ SCREEN ══
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  $(id).classList.add('on');
+  window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>
